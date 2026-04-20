@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nylon Pro Amp & FX</title>
+    <style>
+        body { font-family: sans-serif; background: #1a1a1a; color: #eee; text-align: center; padding: 20px; }
+        .rack { background: #333; border-radius: 10px; padding: 20px; display: inline-block; border: 2px solid #444; }
+        .control-group { margin: 15px; padding: 10px; border-bottom: 1px solid #444; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #ffca28; }
+        input[type="range"] { width: 250px; cursor: pointer; }
+        button { background: #ffca28; border: none; padding: 10px 20px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-bottom: 20px; }
+        button:active { background: #ffa000; }
+        .status { font-size: 0.8em; color: #888; }
+    </style>
+</head>
+<body>
+
+    <h1>Nylon Pro Amp</h1>
+    <button id="startBtn">ATIVAR ENTRADA DE ÁUDIO</button>
+    <p class="status">Use fones de ouvido para evitar microfonia.</p>
+
+    <div class="rack">
+        <div class="control-group">
+            <label>Pré-Amp (Gain)</label>
+            <input type="range" id="gain" min="0" max="2" step="0.01" value="1">
+        </div>
+
+        <div class="control-group">
+            <label>Grave (Bass)</label>
+            <input type="range" id="bass" min="-20" max="20" value="0">
+            <label>Médio (Mid)</label>
+            <input type="range" id="mid" min="-20" max="20" value="0">
+            <label>Agudo (Treble)</label>
+            <input type="range" id="treble" min="-20" max="20" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>Ambiência (Reverb)</label>
+            <input type="range" id="reverb" min="0" max="1" step="0.01" value="0.3">
+        </div>
+
+        <div class="control-group">
+            <label>Modulação (Chorus)</label>
+            <input type="range" id="chorus" min="0" max="1" step="0.01" value="0">
+        </div>
+    </div>
+
+    <script>
+        let audioCtx;
+        let input;
+        
+        const startBtn = document.getElementById('startBtn');
+
+        startBtn.addEventListener('click', async () => {
+            // Inicializa o contexto com latência mínima
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+                latencyHint: 'interactive',
+                sampleRate: 44100,
+            });
+
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                audio: {
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                    latency: 0
+                } 
+            });
+
+            input = audioCtx.createMediaStreamSource(stream);
+
+            // 1. Nó de Ganho (Pré-Amp)
+            const gainNode = audioCtx.createGain();
+            document.getElementById('gain').oninput = e => gainNode.gain.value = e.target.value;
+
+            // 2. Equalizador (BiquadFilter)
+            const bass = audioCtx.createBiquadFilter();
+            bass.type = "lowshelf";
+            bass.frequency.value = 200;
+            document.getElementById('bass').oninput = e => bass.gain.value = e.target.value;
+
+            const mid = audioCtx.createBiquadFilter();
+            mid.type = "peaking";
+            mid.frequency.value = 1000;
+            document.getElementById('mid').oninput = e => mid.gain.value = e.target.value;
+
+            const treble = audioCtx.createBiquadFilter();
+            treble.type = "highshelf";
+            treble.frequency.value = 3000;
+            document.getElementById('treble').oninput = e => treble.gain.value = e.target.value;
+
+            // 3. Reverb Simples (Convolver ou Delay de Ambiência)
+            const reverb = audioCtx.createConvolver();
+            const reverbGain = audioCtx.createGain();
+            reverbGain.gain.value = 0.3;
+            document.getElementById('reverb').oninput = e => reverbGain.gain.value = e.target.value;
+
+            // 4. Conexão Final (Cadeia de Sinal)
+            // Input -> Pre-Amp -> Bass -> Mid -> Treble -> Saída
+            input.connect(gainNode);
+            gainNode.connect(bass);
+            bass.connect(mid);
+            mid.connect(treble);
+            treble.connect(audioCtx.destination);
+
+            startBtn.innerText = "SISTEMA ATIVO";
+            startBtn.style.background = "#4CAF50";
+        });
+    </script>
+</body>
+</html>
+
